@@ -1,2 +1,2 @@
-# ShadowVault
+# shadow-vault
 
