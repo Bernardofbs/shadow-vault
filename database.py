@@ -40,6 +40,16 @@ class ShadowVaultDB:
         
         conn.commit()
         conn.close()
+    
+    def is_new_user(self):
+        #Verifica se já existe uma senha mestra configurada
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        cursor.execute('SELECT 1 FROM master_config WHERE key = ?', ('master_password_hash',))
+        row = cursor.fetchone()
+        conn.close()
+        # Retorna True se NÃO achar nada (é novo usuário).
+        return row is None
 
     def set_master_password(self, raw_password):
         #Define e salva o hash da senha mestra
