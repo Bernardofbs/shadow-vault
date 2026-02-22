@@ -155,6 +155,72 @@ class ShadowVaultDB:
         conn.close()
         print(f"\n[Success] Password for '{service}' saved and encrypted.")
 
+    def get_service(self, service_name, master_key):
+    
+        #Busca um serviço, descriptografa a senha e retorna (username, password).
+        
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        
+        # O 'LIKE' permite achar "Github" mesmo se digitar "github" (case insensitive)
+        cursor.execute(
+            'SELECT username, encrypted_password FROM vault WHERE service LIKE ?',
+            (service_name,)
+        )
+        row = cursor.fetchone()
+        conn.close()
+        
+        if row:
+            username = row['username']
+            encrypted_pw = row['encrypted_password']
+            
+            # Aqui acontece a reversão 
+            f = Fernet(master_key)
+            try:
+                decrypted_pw = f.decrypt(encrypted_pw.encode('utf-8')).decode('utf-8')
+                return username, decrypted_pw
+            except Exception as e:
+                print(f"[Critical Error] Decryption failed: {e}")
+                return None
+        
+        return None # Se não achar nada
+
+    def list_services(self):
+        
+        #Retorna uma lista de todos os serviços e usuários cadastrados.
+        #Por segurança, NÃO busca as senhas criptografadas.
+       
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        
+        # ORDER BY service ASC organiza em ordem alfabética (A-Z)
+        cursor.execute('SELECT service, username FROM vault ORDER BY service ASC')
+        rows = cursor.fetchall() # Traz todas as linhas de uma vez
+        conn.close()
+        
+        # Retorna uma lista de tuplas: [('Facebook', 'eu@email.com'), ('Github', 'dev')]
+        return [(row['service'], row['username']) for row in rows]
+    
+    def delete_service(self, service_name):
+        #Busca um serviço pelo nome e o apaga definitivamente do cofre.
+        #Retorna True se apagou, False se não encontrou.
+       
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        
+        # Primeiro, verifica se o serviço existe
+        cursor.execute('SELECT id FROM vault WHERE service LIKE ?', (service_name,))
+        row = cursor.fetchone()
+        
+        if row:
+            # Se encontrou, executa o comando DELETE usando o ID
+            cursor.execute('DELETE FROM vault WHERE id = ?', (row['id'],))
+            conn.commit()
+            conn.close()
+            return True
+        
+        conn.close()
+        return False
 
 # Instância de testes:
 if __name__ == "__main__":
